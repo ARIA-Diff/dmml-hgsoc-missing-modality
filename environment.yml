@@ -1,0 +1,16 @@
+name: dmml
+channels:
+  - conda-forge
+  - pytorch
+  - nvidia
+dependencies:
+  - python=3.11
+  - pytorch=2.3.1
+  - torchvision=0.18.1
+  - pytorch-cuda=12.1
+  - openslide
+  - pip
+  - pip:
+      - -r requirements.txt
+  # R 4.4 (biology analyses only): install.packages(c("yaml", "BiocManager"));
+  # BiocManager::install(c("limma", "fgsea")); ESTIMATE from R-Forge; CIBERSORT.R and LM22.txt from the CIBERSORT site.

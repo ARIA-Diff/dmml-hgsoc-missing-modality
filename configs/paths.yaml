@@ -1,0 +1,54 @@
+# Local paths and the column names of the raw tables. Edit before use. Nothing here is a result.
+
+root: "."
+raw:
+  tcga_clinical: "data/raw/tcga_ov_clinical.csv"
+  tcga_slides: "data/raw/tcga_ov_slide_inventory.csv"       # patient_id, slide_id, slide_path, slide_type (frozen|dx)
+  tcga_ct: "data/raw/tcga_ov_ct_inventory.csv"              # patient_id, ct_path (DICOM series or NIfTI)
+  msk_clinical: "data/raw/msk_clinical.csv"
+  msk_slides: "data/raw/msk_slide_inventory.csv"
+  msk_ct: "data/raw/msk_ct_inventory.csv"
+  ptrc_clinical: "data/raw/ptrc_hgsoc_clinical.csv"
+  ptrc_slides: "data/raw/ptrc_hgsoc_slide_inventory.csv"
+  expression: "data/raw/tcga_ov_agilent_g4502a.tsv"          # genes x patients
+  til: "data/raw/tcga_til_maps.csv"                          # patient_id, til_fraction
+  hrd: "data/raw/tcga_pancancer_hrd.csv"                     # patient_id, hrd_score
+  hallmark_gmt: "data/raw/h.all.v2023.2.Hs.symbols.gmt"
+  cibersort_script: "tools/CIBERSORT.R"
+  cibersort_signature: "tools/LM22.txt"
+
+columns:
+  tcga:
+    patient_id: bcr_patient_barcode
+    vital_status: vital_status                 # Alive | Dead
+    days_to_death: days_to_death
+    days_to_last_followup: days_to_last_followup
+    age: age_at_initial_pathologic_diagnosis
+    stage: clinical_stage
+    grade: neoplasm_histologic_grade
+    platinum_status: platinum_status           # Resistant | Sensitive | Too Early | empty
+  msk:
+    patient_id: patient_id
+    os_months: os_months
+    os_event: os_event
+    age: age
+    stage: figo_stage
+    residual: residual_disease
+    ca125: ca125
+    ecog: ecog
+    grade: grade
+  ptrc:
+    patient_id: patient_id
+    center: center
+    response: platinum_response                # refractory | sensitive
+    neoadjuvant: neoadjuvant                   # 0/1
+    grade: grade
+    age: age
+    stage: stage
+
+features:
+  wsi_dir: "data/features/wsi"                 # <slide_id>.pt, tensor [K, 1024]
+  ct_dir: "data/features/ct"                   # <patient_id>.pt, dict(emb [J, D], site [J], center [J, 3])
+  radiomics_scalar: "data/features/radiomics_scalar.csv"   # optional, ablation only
+manifests: "data/manifests"
+outputs: "outputs"

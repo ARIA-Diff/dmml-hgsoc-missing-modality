@@ -1,0 +1,21 @@
+# Python 3.11. GPU: one NVIDIA A100 was used for DMML and the comparison methods.
+torch==2.3.1
+torchvision==0.18.1
+numpy>=1.26,<2
+pandas>=2.1
+scipy>=1.11
+scikit-learn>=1.3
+scikit-survival>=0.22
+lifelines>=0.28
+statsmodels>=0.14
+pyyaml>=6.0
+timm>=0.9.16
+huggingface_hub>=0.23         # UNI weights (MahmoodLab/UNI) require accepted access terms
+openslide-python>=1.3
+opencv-python-headless>=4.9
+pillow>=10.0
+SimpleITK>=2.3
+monai>=1.3
+TotalSegmentator>=2.2
+pyradiomics>=3.1              # ablation only
+xgboost>=2.0                  # ablation only

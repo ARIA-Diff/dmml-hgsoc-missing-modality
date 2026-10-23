@@ -1,0 +1,136 @@
+# Default configuration. Every value below is either stated in the manuscript (Materials and methods)
+# or marked "impl." where the manuscript does not fix it.
+
+seed: 2026
+n_seeds: 5                      # fold predictions are averaged over five random seeds
+device: cuda
+
+cohorts:
+  tcga:
+    grades_keep: [G2, G3, G4, GX]          # grade 1 and missing grade excluded
+    plat_resistant_months: 6               # resistant: recurrence/progression within 6 months of platinum
+    plat_exclude_labels: [too early, ""]   # excluded from the platinum analysis only
+  msk:
+    remove_tcga_derived: true              # barcode matching against the TCGA-OV manifest
+  ptrc:
+    exclude_neoadjuvant: true
+    exclude_grades: [G2]
+    refractory_weeks: 4                    # progression during or within 4 weeks after platinum
+  days_per_month: 30.4375                  # impl.
+
+wsi:
+  tile_size: 256                           # pixels at 20x (0.5 um/px), non-overlapping
+  target_mpp: 0.5
+  min_tissue_fraction: 0.5                 # tiles with <50 % tissue are discarded
+  resize_to: 224                           # input size of UNI
+  feature_dim: 1024
+  max_tiles_train: 8192                    # random tiles per patient in training; all at inference
+  # CLAM tissue segmentation (Otsu on the saturation channel, median blur, morphological closing)
+  seg_level_downsample: 64                 # impl.
+  median_blur: 7                           # CLAM default
+  closing_kernel: 4                        # CLAM default
+  uni_hub_id: "hf-hub:MahmoodLab/UNI"
+
+ct:
+  spacing_mm: 2.0
+  interpolation: bspline
+  hu_min: -160
+  hu_max: 240
+  region_dilation_mm: 10
+  subvolume: 64                            # 64^3 voxels = 12.8 cm side at 2 mm
+  min_inside_fraction: 0.30
+  max_subvolumes_train: 48
+  n_sites: 5
+  feature_dim: 2048                        # impl.: 3D ResNet-50 global pooled feature
+  encoder_weights: "weights/ct_foundation_resnet50.pt"   # Pai et al. 2024, kept frozen
+  totalsegmentator_task: total
+  # nearest-organ-label -> anatomical site (impl.; the manuscript names the five sites only)
+  site_names: [pelvis_adnexa, omentum, peritoneum_paracolic, upper_abdomen, mesentery_other]
+  site_label_map:
+    pelvis_adnexa: [urinary_bladder, sacrum, hip_left, hip_right, iliac_artery_left, iliac_artery_right, iliac_vena_left, iliac_vena_right]
+    omentum: [stomach, spleen]
+    peritoneum_paracolic: [colon, kidney_left, kidney_right]
+    upper_abdomen: [liver, gallbladder, pancreas, adrenal_gland_left, adrenal_gland_right, duodenum]
+    mesentery_other: [small_bowel, aorta, inferior_vena_cava, portal_vein_and_splenic_vein]
+  upper_bound_labels: [liver, spleen, stomach, kidney_left, kidney_right]   # impl.: diaphragm proxy
+  lower_bound_labels: [urinary_bladder]                                     # impl.: pelvic floor proxy
+
+clinical:
+  variables: [age, stage, grade, residual, ca125, ecog]
+  stage_map: {I-II: 0, III: 1, IV: 2}
+  grade_map: {G2: 0, G3: 1, G4: 2, GX: 3}
+  residual_map: {complete: 0, residual: 1}
+  ecog_map: {"0": 0, "1": 1, "2+": 2}
+
+model:                                     # DMML
+  d: 256
+  q_w: 4
+  q_t: 4
+  n_clin_tokens: 6
+  attn_dim: 256
+  n_layers: 2
+  n_heads: 8
+  ffn_dim: 512
+  dropout: 0.15
+  n_bins: 12                               # discrete-time hazard, 12 intervals
+  bin_months: 6
+  tail_time_months: 78                     # impl.: time assigned to mass beyond the last interval
+  ct_branch: tokens                        # tokens | single | radiomics
+  use_cls: true
+  learned_missing: true
+
+train:
+  modality_dropout: {W: 0.2, T: 0.3, C: 0.2}
+  loss_weights: {surv: 1.0, plat: 0.5, cons: 0.5}
+  optimizer: adamw
+  lr: 1.0e-4
+  weight_decay: 1.0e-2
+  schedule: cosine
+  epochs: 60
+  batch_size: 32
+  eval_batch_size: 8                       # impl.
+  num_workers: 4                           # impl.
+  amp: false                               # impl.
+
+tune:
+  inner_folds: 3                           # site-grouped, over the training sites of each outer fold
+  strategy: one_factor                     # impl.: vary one hyperparameter at a time around the defaults
+  metric: os_cindex                        # impl.
+  search_space:
+    q: [2, 4, 8]                           # token number (q_w = q_t)
+    p_drop: [0.0, 0.1, 0.2, 0.3, 0.5]      # per modality
+    w_plat: [0.25, 0.5, 1.0]
+    w_cons: [0.0, 0.25, 0.5, 1.0]
+  baseline_hidden_grid: [128, 256, 512]
+
+baselines:
+  hidden_default: 256
+  aux_weight: 1.0                          # impl.: weight of method-specific auxiliary losses
+  pathomic_dim: 16                         # impl.: per-modality size before the Kronecker product
+  mcat_heads: 4                            # impl.
+  survpath_heads: 4                        # impl.
+  cmta_memory: 32                          # impl.
+  ldcvae_latent: 64                        # impl.
+  ldcvae_beta: 0.01                        # impl.: weight of the KL term
+  dispro_prompt_len: 2                     # impl.
+  m2surv_topk: 8
+  m2surv_p_mask: 0.3                       # impl.: modality masking used while training M2Surv
+  m2surv_hyperedges: 16                    # impl.
+  mean_embedding_momentum: 0.99            # impl.
+  dispro_stage_epochs: [30, 30]            # teacher, student; sums to train.epochs
+  clinical_cox_penalizer: 0.1              # impl.
+
+evaluation:
+  n_boot: 2000
+  td_auc_months: [12, 36, 60]              # impl.
+  masking:
+    rates: [0.2, 0.5, 0.8]
+    n_draws: 20                            # random draws per setting
+    seed: 20261022
+  km_horizon_months: 36
+  dca_thresholds: [0.05, 0.60, 0.01]       # start, stop, step (impl.)
+  alpha: 0.05
+
+adjustment:
+  tcga: [age, stage, grade]
+  msk: [age, stage, residual, ca125]
